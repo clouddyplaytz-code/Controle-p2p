@@ -1,0 +1,26 @@
+'use strict';
+const cfg=window.P2P_CONFIG, sessionKey='p2p.cloud.session.v1';
+let session=null, state=null, syncing=false, again=false;
+const el=id=>document.getElementById(id);
+const status=t=>el('cloudStatus').textContent=t;
+const message=t=>el('cloudMessage').textContent=t;
+const key=()=>`p2p.cloud.data.${session.user.id}`;
+function cloudRead(k){return k==='lastBackup'?state?.lastBackup:JSON.stringify(state?.[k]??(k==='clients'?[]:{}));}
+function persist(){localStorage.setItem(key(),JSON.stringify(state));}
+function cloudWrite(k,v){state[k]=v;persist();}
+function cloudSave(){state.clients=structuredClone(clients);state.monthlyStats=structuredClone(monthlyStats);state.dirty=true;state.sequence=(state.sequence||0)+1;try{persist();status('Alterações locais pendentes');}catch(e){status('Falha ao salvar localmente. Exporte um backup agora.');}cloudSync();}
+async function request(path,body,token=session?.access_token,method='POST'){
+ const r=await fetch(cfg.url.replace(/\/$/,'')+path,{method,headers:{apikey:cfg.anonKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const raw=await r.text();let data;try{data=JSON.parse(raw)}catch{data=raw} if(!r.ok)throw new Error(data?.msg||data?.message||data?.error_description||`HTTP ${r.status}`);return data;
+}
+function storeSession(s){session=s;localStorage.setItem(sessionKey,JSON.stringify(s));}
+async function refresh(){if(!session)throw new Error('Entre novamente'); if(session.expires_at>Date.now()/1000+90)return;const r=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token},null);storeSession({...r,expires_at:Math.floor(Date.now()/1000)+r.expires_in});}
+function showGate(t){el('appShell').hidden=true;el('cloudGate').hidden=false;message(t);}
+function apply(){clients=structuredClone(state.clients);monthlyStats=structuredClone(state.monthlyStats);lastBackup=state.lastBackup||'';populateServers();render();}
+async function enter(){state=JSON.parse(localStorage.getItem(key())||'null')||{clients:[],monthlyStats:{},revision:0,dirty:false,sequence:0};el('cloudGate').hidden=true;el('appShell').hidden=false;apply();await cloudSync();}
+async function cloudSync(){if(!session||!state)return;if(syncing){again=true;return;}syncing=true;try{await refresh();const remote=await request('/rest/v1/rpc/p2p_read',{});if(state.dirty){if(remote.revision!==state.revision){status('Conflito entre dispositivos. Exporte o backup local antes de resolver.');return;}const seq=state.sequence;const payload={clientes:state.clients,resumoMensal:state.monthlyStats};const result=await request('/rest/v1/rpc/p2p_write',{expected_revision:state.revision,new_data:payload});if(!result.ok){status('Conflito de sincronização. Dados locais preservados.');return;}state.revision=result.revision;state.dirty=state.sequence!==seq;persist();status(state.dirty?'Alterações pendentes':'Sincronizado na nuvem');}else if(remote.revision!==state.revision){if(document.querySelector('.modal.open')){status('Atualização disponível. Feche a edição para sincronizar.');return;}state.clients=remote.data.clientes;state.monthlyStats=remote.data.resumoMensal;state.revision=remote.revision;persist();apply();status('Sincronizado na nuvem');}else status('Sincronizado na nuvem');}catch(e){status('Sem sincronização: '+e.message+' — dados locais preservados.');}finally{syncing=false;if(again){again=false;cloudSync();}}}
+async function cloudLogout(){if(syncing){alert('Sincronização em andamento. Tente novamente.');return;}if(state?.dirty){alert('Existem alterações pendentes. Exporte um backup e sincronize antes de sair.');return;}try{await request('/auth/v1/logout',{});}catch{}localStorage.removeItem(key());localStorage.removeItem(sessionKey);session=null;state=null;location.reload();}
+async function cloudReset(){const email=el('cloudEmail').value.trim();if(!email){message('Informe seu e-mail.');return;}try{await request('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email},null);message('Confira seu e-mail.');}catch(e){message(e.message);}}
+el('cloudLogin').addEventListener('submit',async e=>{e.preventDefault();try{const r=await request('/auth/v1/token?grant_type=password',{email:el('cloudEmail').value,password:el('cloudPassword').value},null);storeSession({...r,expires_at:Math.floor(Date.now()/1000)+r.expires_in});el('cloudPassword').value='';await enter();}catch(e){message(e.message);}});
+(async()=>{if(!cfg?.url||!cfg?.anonKey){showGate('Configure o Supabase conforme o README antes de entrar.');el('cloudLogin').hidden=true;return;}try{const h=new URLSearchParams(location.hash.slice(1));if(h.get('type')==='recovery'&&h.get('access_token')){const token=h.get('access_token');history.replaceState(null,'',location.pathname);showGate('Defina uma nova senha.');const pwd=prompt('Nova senha (mínimo 12 caracteres)');if(pwd&&pwd.length>=12){await request('/auth/v1/user',{password:pwd},token,'PUT');message('Senha atualizada. Entre novamente.');}return;}session=JSON.parse(localStorage.getItem(sessionKey)||'null');if(session?.user?.id){await enter();}else showGate('Entre com sua conta.');}catch(e){showGate(e.message);}})();
+window.addEventListener('online',cloudSync);window.addEventListener('focus',cloudSync);setInterval(cloudSync,30000);

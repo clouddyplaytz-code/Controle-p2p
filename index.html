@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle P2P</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f4c81">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Controle P2P">
+<link rel="apple-touch-icon" href="icons/icon-192.svg">
+
+<style>
+:root {
+  --bg:#f4f6f8; --card:#fff; --text:#1f2937; --muted:#6b7280; --border:#e5e7eb;
+  --accent:#1565c0; --danger:#c62828; --warn:#ef6c00; --ok:#2e7d32; --purple:#6a1b9a;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+header{background:#0f4c81;color:white;padding:18px 16px;position:sticky;top:0;z-index:10;box-shadow:0 2px 10px #0002}
+.header-row{max-width:1200px;margin:auto;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:22px;margin:0}
+.container{max-width:1200px;margin:18px auto;padding:0 14px 40px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{border:0;border-radius:9px;padding:10px 13px;font-weight:700;cursor:pointer;background:#e8eef5;color:#17324d}
+.btn-primary{background:#1976d2;color:#fff}
+.btn-danger{background:#d32f2f;color:#fff}
+.btn-green{background:#2e7d32;color:#fff}
+input,select{width:100%;padding:10px;border:1px solid #ccd4dc;border-radius:8px;background:#fff}
+.toolbar{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin:14px 0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.backup-note{font-size:12px;margin:8px 0 2px;color:var(--muted)}
+.backup-warn{color:#b45309;font-weight:700}
+.paid{background:#e8f5e9;color:#1b5e20}.pending{background:#fff3e0;color:#e65100}
+.report-table{width:100%;border-collapse:collapse;margin-top:12px}.report-table th,.report-table td{padding:9px;border-bottom:1px solid var(--border);text-align:left}
+.stat{background:var(--card);padding:14px;border-radius:12px;border:1px solid var(--border);box-shadow:0 1px 4px #0000000d}
+.stat .n{font-size:24px;font-weight:800;margin-top:4px}
+.tabs{display:flex;gap:8px;overflow:auto;padding:4px 0 12px}
+.tab{white-space:nowrap;background:#fff;border:1px solid var(--border)}
+.tab.active{background:#0f4c81;color:#fff}
+.list{display:grid;gap:10px}
+.client{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;box-shadow:0 1px 4px #0000000d}
+.client-top{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.client h3{margin:0 0 4px;font-size:18px}
+.badge{font-size:12px;font-weight:800;padding:5px 8px;border-radius:999px;display:inline-block}
+.badge-expired{background:#ffebee;color:#b71c1c}
+.badge-soon{background:#fff3e0;color:#e65100}
+.badge-ok{background:#e8f5e9;color:#1b5e20}
+.badge-none{background:#eceff1;color:#455a64}
+.meta{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.meta div{background:#f8fafc;border-radius:8px;padding:8px}
+.meta small{display:block;color:var(--muted);margin-bottom:3px}
+.client-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.empty{background:white;padding:30px;text-align:center;border-radius:12px;color:var(--muted)}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:100}
+.modal.open{display:flex}
+.modal-card{background:white;width:min(700px,100%);max-height:92vh;overflow:auto;border-radius:14px;padding:18px}
+.modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-grid label{font-size:13px;font-weight:700;color:#374151}
+.modal-grid label span{display:block;margin-bottom:5px}
+.full{grid-column:1/-1}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.settings{display:flex;align-items:center;gap:6px}
+.settings input{width:75px}
+@media(max-width:800px){
+ .toolbar{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(2,1fr)}
+ .meta{grid-template-columns:repeat(2,1fr)}
+ .modal-grid{grid-template-columns:1fr}
+ .full{grid-column:auto}
+}
+ .access-row{margin-top:13px;padding:12px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px}
+.access-row strong{display:block;margin-bottom:8px}
+.access-value{overflow-wrap:anywhere;word-break:break-word;font-size:13px;background:white;padding:10px;border-radius:7px;border:1px solid #dce3ec;margin-bottom:9px;user-select:text}
+.access-actions{display:flex;flex-wrap:wrap;gap:8px}
+.access-empty{color:#6b7280;font-style:italic}
+
+/* V11: aparência escura e cores de status restauradas */
+:root{--bg:#0b1220;--card:#172337;--text:#edf5ff;--muted:#adc0d6;--border:#30445e;--accent:#2589fb;--danger:#ff516d;--warn:#ffb547;--ok:#38d59b;--purple:#b38cff}
+body{background:var(--bg);color:var(--text)}
+header{background:linear-gradient(105deg,#07509d,#1477d4);box-shadow:0 4px 22px #02081799}
+button,.btn{background:#263b56;color:#edf5ff;border:1px solid #395271}
+button:hover,.btn:hover{filter:brightness(1.13)}
+.btn-primary{background:#1479e5;color:#fff;border-color:#2589fb}
+.btn-danger{background:#bd2943;color:#fff;border-color:#e5435b}
+.btn-green{background:#167b51;color:#fff;border-color:#29ae76}
+input,select{background:#101d30;color:#f1f6ff;border:1px solid #455973}
+input::placeholder{color:#90a4bd}
+.stat{background:#192941;border-color:#304962;border-top:4px solid #3894ff}
+.stat:nth-child(2){border-top-color:#36d79a}.stat:nth-child(3){border-top-color:#ffb547}.stat:nth-child(4){border-top-color:#ff5673}
+.stat:nth-child(1) .n{color:#66b4ff}.stat:nth-child(2) .n{color:#51e6b0}.stat:nth-child(3) .n{color:#ffc36b}.stat:nth-child(4) .n{color:#ff8296}
+.tab{background:#17283e;border-color:#3a506d;color:#ddecff}
+.tab.active{background:#1778d6;color:white;border-color:#3999fd}
+.client{background:#16253a;border-color:#324a68;box-shadow:0 4px 16px #0003}
+.client h3{color:#fff}
+.client .meta div,.meta div{background:#0f1c30}
+.meta small{color:#a8bdd7}
+.badge-expired{background:#572635;color:#ff9cab}
+.badge-soon{background:#55401e;color:#ffd180}
+.badge-ok{background:#174638;color:#79f3bc}
+.badge-none{background:#324056;color:#d1e1f2}
+.paid{background:#184738;color:#7cf0bb}.pending{background:#59421b;color:#ffca77}
+.empty,.modal-card{background:#17263c;color:#edf5ff;border:1px solid #354f6c}
+.modal-grid label{color:#dceaff}
+.access-row{background:#101e31;border-color:#344f6d}
+.access-value{background:#0b1829;color:#eaf4ff;border-color:#3d5572}
+.report-table th,.report-table td{border-bottom-color:#354965}
+.client-actions button:first-child{background:#125ab0;color:white;border-color:#338af3}
+.client-actions .btn-danger{background:#bd2943;color:white}
+.backup-note{color:#adc0d6}.backup-warn{color:#ffcb81}
+
+</style>
+</head>
+<body>
+<section id="cloudGate" style="max-width:440px;margin:40px auto;padding:20px;background:#fff;color:#123;border-radius:12px" hidden>
+<h2>Controle P2P Cloud</h2><p id="cloudMessage" role="status"></p>
+<form id="cloudLogin"><label>E-mail <input id="cloudEmail" type="email" required autocomplete="username"></label><br><label>Senha <input id="cloudPassword" type="password" required autocomplete="current-password"></label><br><button type="submit">Entrar</button></form>
+<button onclick="cloudReset()">Recuperar senha</button></section>
+<div id="appShell" hidden>
+<div style="padding:10px;background:#e4edf7;color:#123"><span id="cloudStatus" role="status">Conectando...</span> <button onclick="cloudSync()">Sincronizar</button> <button onclick="cloudLogout()">Sair</button></div>
+<header>
+  <div class="header-row">
+    <div>
+      <h1>Controle P2P</h1>
+      <div style="font-size:12px;opacity:.85">Clientes, vencimentos e resultados</div>
+    </div>
+    <div class="actions">
+<button id="installAppBtn" class="btn btn-green" style="display:none" onclick="installControleP2P()">📲 Instalar app</button>
+      <button class="btn-primary" onclick="openForm()">+ Novo cliente</button>
+      <button onclick="exportBackup()">Exportar backup</button>
+      <button onclick="document.getElementById('importFile').click()">Importar backup</button>
+      <button onclick="openReport()">📊 Relatório mensal</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden onchange="importBackup(event)">
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="toolbar">
+    <input id="search" placeholder="Buscar nome, servidor, app, MAC ou WhatsApp..." oninput="render()">
+    <select id="serverFilter" onchange="render()"><option value="">Todos os servidores</option></select>
+    <div class="settings">
+      <label for="daysSoon">Vencendo em até</label>
+      <input id="daysSoon" type="number" min="1" max="90" value="7" onchange="render()">
+      <span>dias</span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div>Total de clientes</div><div class="n" id="stTotal">0</div></div>
+    <div class="stat"><div>Ativos / em dia</div><div class="n" id="stActive">0</div></div>
+    <div class="stat"><div>Vencendo em breve</div><div class="n" id="stSoon">0</div></div>
+    <div class="stat"><div>Vencidos</div><div class="n" id="stExpired">0</div></div>
+    <div class="stat"><div>Receita mensal prevista</div><div class="n" id="stRevenue">R$ 0</div></div>
+    <div class="stat"><div>Gastos mensais</div><div class="n" id="stCosts">R$ 0</div></div>
+    <div class="stat"><div>Lucro mensal estimado</div><div class="n" id="stProfit">R$ 0</div></div>
+    <div class="stat"><div>Recebido no mês</div><div class="n" id="stReceived">R$ 0</div></div>
+  </div>
+  <div id="backupNote" class="backup-note"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="all" onclick="setTab('all',this)">Todos</button>
+    <button class="tab" data-tab="soon" onclick="setTab('soon',this)">🟠 Vencendo em breve</button>
+    <button class="tab" data-tab="expired" onclick="setTab('expired',this)">🔴 Vencidos</button>
+    <button class="tab" data-tab="valid" onclick="setTab('valid',this)">🟢 Em dia</button>
+    <button class="tab" data-tab="nodate" onclick="setTab('nodate',this)">Sem vencimento</button>
+  </div>
+
+  <div id="list" class="list"></div>
+</div>
+
+<div id="modal" class="modal" onclick="if(event.target===this)closeForm()">
+  <div class="modal-card">
+    <h2 id="formTitle" style="margin-top:0">Novo cliente</h2>
+    <div class="modal-grid">
+      <label class="full"><span>Nome</span><input id="fNome"></label>
+      <label><span>Servidor</span><input id="fServidor"></label>
+      <label><span>Aplicativo</span><input id="fApp"></label>
+      <label><span>Valor cobrado</span><input id="fValor" type="number" step="0.01"></label>
+      <label><span>Gasto / custo</span><input id="fGasto" type="number" step="0.01"></label>
+      <label><span>Vencimento</span><input id="fVenc" type="date"></label>
+      <label><span>WhatsApp</span><input id="fWhats"></label>
+      <label class="full"><span>MAC / código / observação</span><input id="fMac"></label>
+      <label class="full"><span>Lista M3U do cliente (URL)</span><input id="fM3u" type="url" placeholder="https://servidor.com/get.php?..." autocomplete="off" spellcheck="false"></label>
+      <label class="full"><span>Link do painel utilizado pelo cliente</span><input id="fPainel" type="url" placeholder="https://painel.exemplo.com" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeForm()">Cancelar</button>
+      <button class="btn-primary" onclick="saveClient()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div id="accessModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="accessTitle" onclick="if(event.target===this)closeAccess()">
+ <div class="modal-card">
+  <h2 id="accessTitle" style="margin-top:0">🔐 Dados de acesso</h2>
+  <p style="color:#6b7280;font-size:13px">Os links ficam ocultos na lista de clientes e só aparecem nesta janela.</p>
+  <div id="accessDetails"></div>
+  <div class="modal-foot"><button class="btn-primary" onclick="closeAccess()">Fechar</button></div>
+ </div>
+</div>
+
+<div id="reportModal" class="modal" onclick="if(event.target===this)closeReport()">
+ <div class="modal-card">
+  <h2 style="margin-top:0">Relatório mensal</h2>
+  <div class="modal-grid">
+   <label><span>Mês</span><input id="reportMonth" type="month" onchange="renderReport()"></label>
+  </div>
+  <div id="reportContent"></div>
+  <div class="modal-foot"><button onclick="closeReport()">Fechar</button><button class="btn-primary" onclick="exportReport()">Exportar CSV</button></div>
+ </div>
+</div>
+
+</div>
+<script src="cloud-config.js"></script>
+<script>
+const ORIGINAL = [];
+let clients = [];
+let monthlyStats = {}; // somente totais mensais, sem histórico individual
+let lastBackup = '';  
+let currentTab='all';
+let editingId=null;
+
+function load() {
+  const stored=cloudRead('clients');
+  clients = stored ? JSON.parse(stored) : ORIGINAL;
+  try { monthlyStats=JSON.parse(cloudRead('monthlyStats')||'{}'); } catch(e){ monthlyStats={}; }
+  populateServers();
+  render();
+}
+function save() {
+  cloudSave();
+}
+function money(v) {
+  return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+}
+function dateOnly(s) {
+  if(!s) return null;
+  const [y,m,d]=s.split('-').map(Number);
+  return new Date(y,m-1,d,12,0,0);
+}
+function today() {
+  const n=new Date();
+  return new Date(n.getFullYear(),n.getMonth(),n.getDate(),12,0,0);
+}
+function diffDays(s) {
+  const d=dateOnly(s); if(!d) return null;
+  return Math.round((d-today())/86400000);
+}
+function statusOf(c) {
+  if(!c.venc) return 'nodate';
+  const diff=diffDays(c.venc);
+  const limit=Math.max(1,Number(document.getElementById('daysSoon')?.value||7));
+  if(diff<0) return 'expired';
+  if(diff<=limit) return 'soon';
+  return 'valid';
+}
+function statusLabel(c) {
+  const st=statusOf(c), diff=diffDays(c.venc);
+  if(st==='expired') return `<span class="badge badge-expired">Vencido há ${Math.abs(diff)} dia(s)</span>`;
+  if(st==='soon') return `<span class="badge badge-soon">${diff===0?'Vence hoje':'Vence em '+diff+' dia(s)'}</span>`;
+  if(st==='valid') return `<span class="badge badge-ok">Em dia</span>`;
+  return `<span class="badge badge-none">Sem vencimento</span>`;
+}
+function fmtDate(s) {
+  if(!s) return '—';
+  const [y,m,d]=s.split('-');
+  return `${d}/${m}/${y}`;
+}
+function esc(s) {
+  return String(s??'').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function populateServers() {
+  const sel=document.getElementById('serverFilter');
+  const cur=sel.value;
+  const servers=[...new Set(clients.map(c=>c.servidor).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  sel.innerHTML='<option value="">Todos os servidores</option>'+servers.map(s=>`<option>${esc(s)}</option>`).join('');
+  sel.value=servers.includes(cur)?cur:'';
+}
+function setTab(tab, el) {
+  currentTab=tab;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+function render() {
+  const q=document.getElementById('search').value.trim().toLowerCase();
+  const srv=document.getElementById('serverFilter').value;
+  const visible=clients.filter(c=>{
+    if(currentTab!=='all' && statusOf(c)!==currentTab) return false;
+    if(srv && c.servidor!==srv) return false;
+    if(q) {
+      const hay=[c.nome,c.servidor,c.app,c.mac,c.whats].join(' ').toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a,b)=>{
+    // Clientes cadastrados nesta versão aparecem primeiro; entre eles, o mais novo vem antes.
+    const ca=Number(a.criadoEm||0), cb=Number(b.criadoEm||0);
+    if(ca || cb) {
+      if(ca && cb && ca!==cb) return cb-ca;
+      if(ca && !cb) return -1;
+      if(!ca && cb) return 1;
+    }
+    const da=dateOnly(a.venc), db=dateOnly(b.venc);
+    if(da&&db) return da-db;
+    if(da) return -1;
+    if(db) return 1;
+    return String(a.nome).localeCompare(String(b.nome),'pt-BR');
+  });
+
+  const limit=Math.max(1,Number(document.getElementById('daysSoon').value||7));
+  const soon=clients.filter(c=>statusOf(c)==='soon').length;
+  const expired=clients.filter(c=>statusOf(c)==='expired').length;
+  const active=clients.filter(c=>statusOf(c)==='valid' || statusOf(c)==='soon').length;
+  const revenue=clients.reduce((s,c)=>s+Number(c.valor||0),0);
+  const costs=clients.reduce((s,c)=>s+Number(c.gasto||0),0);
+  const mk=new Date().toISOString().slice(0,7), ms=monthlyStats[mk]||{};
+  document.getElementById('stTotal').textContent=clients.length;
+  document.getElementById('stActive').textContent=active;
+  document.getElementById('stSoon').textContent=soon;
+  document.getElementById('stExpired').textContent=expired;
+  document.getElementById('stRevenue').textContent=money(revenue);
+  document.getElementById('stCosts').textContent=money(costs);
+  document.getElementById('stProfit').textContent=money(revenue-costs);
+  document.getElementById('stReceived').textContent=money(ms.recebido||0);
+  renderBackupNote();
+
+  const list=document.getElementById('list');
+  if(!visible.length) {
+    list.innerHTML='<div class="empty">Nenhum cliente encontrado neste filtro.</div>';
+    return;
+  }
+  list.innerHTML=visible.map(c=>`
+    <div class="client">
+      <div class="client-top">
+        <div>
+          <h3>${esc(c.nome||'Sem nome')}</h3>
+          <div style="color:#64b5ff;font-weight:700">${esc(c.servidor||'Sem servidor')}</div>
+        </div>
+        ${statusLabel(c)}
+        <span class="badge ${c.pago===false?'pending':'paid'}">${c.pago===false?'Pendente':'Pago'}</span>
+      </div>
+      <div class="meta">
+        <div><small>Vencimento</small><b>${esc(fmtDate(c.venc))}</b></div>
+        <div><small>Valor</small><b>${money(c.valor)}</b></div>
+        <div><small>Gasto</small><b>${money(c.gasto)}</b></div>
+        <div><small>Lucro</small><b>${money(Number(c.valor||0)-Number(c.gasto||0))}</b></div>
+        <div><small>Aplicativo</small><b>${esc(c.app||'—')}</b></div>
+        <div><small>MAC / código</small><b>${esc(c.mac||'—')}</b></div>
+        <div><small>WhatsApp</small><b>${esc(c.whats||'—')}</b></div>
+      </div>
+      <div class="client-actions">
+        <button onclick="viewClientAccess('${String(c.id).replaceAll("'","")}')">👁️ Visualizar dados de acesso</button>
+        <button onclick="editClient('${String(c.id).replaceAll("'","")}')">Editar</button>
+        ${c.whats?`<button class="btn-green" onclick="chargeWhats('${String(c.id).replaceAll("'","")}')">Cobrar WhatsApp</button>`:''}
+        <button onclick="togglePaid('${String(c.id).replaceAll("'","")}')">${c.pago===false?'Marcar pago':'Marcar pendente'}</button>
+        <button class="btn-primary" onclick="renewClient('${String(c.id).replaceAll("'","")}')">🔄 Renovar +1 mês</button>
+        <button class="btn-danger" onclick="deleteClient('${String(c.id).replaceAll("'","")}')">Excluir</button>
+      </div>
+    </div>
+  `).join('');
+}
+function openForm() {
+  editingId=null;
+  document.getElementById('formTitle').textContent='Novo cliente';
+  ['fNome','fServidor','fApp','fValor','fGasto','fVenc','fWhats','fMac','fM3u','fPainel'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('modal').classList.add('open');
+}
+function closeForm() { document.getElementById('modal').classList.remove('open'); }
+function editClient(id) {
+  const c=clients.find(x=>String(x.id)===String(id)); if(!c) return;
+  editingId=c.id;
+  document.getElementById('formTitle').textContent='Editar cliente';
+  document.getElementById('fNome').value=c.nome||'';
+  document.getElementById('fServidor').value=c.servidor||'';
+  document.getElementById('fApp').value=c.app||'';
+  document.getElementById('fValor').value=c.valor||0;
+  document.getElementById('fGasto').value=c.gasto||0;
+  document.getElementById('fVenc').value=c.venc||'';
+  document.getElementById('fWhats').value=c.whats||'';
+  document.getElementById('fMac').value=c.mac||'';
+  document.getElementById('fM3u').value=c.m3u||'';
+  document.getElementById('fPainel').value=c.painel||'';
+  document.getElementById('modal').classList.add('open');
+}
+function saveClient() {
+  const existing = editingId!==null ? clients.find(x=>String(x.id)===String(editingId)) : null;
+  const obj={
+    id: editingId ?? crypto.randomUUID(),
+    criadoEm: existing?.criadoEm ?? (editingId===null ? Date.now() : null),
+    nome:document.getElementById('fNome').value.trim(),
+    servidor:document.getElementById('fServidor').value.trim(),
+    app:document.getElementById('fApp').value.trim(),
+    valor:Number(document.getElementById('fValor').value||0),
+    gasto:Number(document.getElementById('fGasto').value||0),
+    venc:document.getElementById('fVenc').value,
+    whats:document.getElementById('fWhats').value.trim(),
+    mac:document.getElementById('fMac').value.trim(),
+    m3u:document.getElementById('fM3u').value.trim(),
+    painel:document.getElementById('fPainel').value.trim(),
+    pago: existing?.pago ?? true
+  };
+  for(const [label,url] of [['M3U',obj.m3u],['painel',obj.painel]]) {
+    if(url && !/^https?:\/\/\S+$/i.test(url)) { alert('Informe um link válido (http:// ou https://) para '+label+'.'); return; }
+  }
+  if(editingId!==null) {
+    const i=clients.findIndex(x=>String(x.id)===String(editingId));
+    if(i>=0) clients[i]=obj;
+  } else clients.unshift(obj);
+  save(); populateServers(); closeForm(); render();
+}
+let activeAccessId=null;
+function viewClientAccess(id) {
+  const c=clients.find(x=>String(x.id)===String(id));
+  if(!c) return;
+  activeAccessId=c.id;
+  document.getElementById('accessTitle').textContent='🔐 Dados de acesso — '+(c.nome||'Cliente');
+  const sections=[['m3u','📋 Lista M3U'],['painel','🔗 Link do painel']];
+  document.getElementById('accessDetails').innerHTML=sections.map(([key,label])=>{
+    const value=c[key]||'';
+    return `<section class="access-row"><strong>${label}</strong>
+      ${value?`<div class="access-value">${esc(value)}</div><div class="access-actions">
+      <button onclick="copyClientLink('${String(c.id).replaceAll("'","")}','${key}')">📋 Copiar link</button>
+      ${key==='painel'&&/^https?:\/\/[^\s]+$/i.test(value)?`<button class="btn-primary" onclick="openClientPanel('${String(c.id).replaceAll("'","")}')">🔗 Abrir painel</button>`:''}
+      </div>`:'<div class="access-empty">Não cadastrado</div>'}
+    </section>`;
+  }).join('');
+  document.getElementById('accessModal').classList.add('open');
+}
+function closeAccess(){
+  document.getElementById('accessModal').classList.remove('open');
+  document.getElementById('accessDetails').replaceChildren();
+  activeAccessId=null;
+}
+async function copyClientLink(id, field) {
+  if(!['m3u','painel'].includes(field)) return;
+  const c=clients.find(x=>String(x.id)===String(id));
+  const value=c?.[field]; if(!value) return;
+  try { await navigator.clipboard.writeText(value); alert('Link copiado!'); }
+  catch(e) { window.prompt('Copie o link:',value); }
+}
+function openClientPanel(id) {
+  const c=clients.find(x=>String(x.id)===String(id));
+  const url=c?.painel||'';
+  if(!/^https?:\/\/[^\s]+$/i.test(url)) { alert('Link do painel inválido.'); return; }
+  window.open(url,'_blank','noopener,noreferrer');
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape' && document.getElementById('accessModal').classList.contains('open')) closeAccess();});
+function deleteClient(id) {
+  const c=clients.find(x=>String(x.id)===String(id));
+  if(!confirm(`Excluir ${c?.nome||'este cliente'}?`)) return;
+  clients=clients.filter(x=>String(x.id)!==String(id));
+  save(); populateServers(); render();
+}
+function openWhats(encoded) {
+  let n=decodeURIComponent(encoded).replace(/\D/g,'');
+  if(n && !n.startsWith('55') && n.length<=11) n='55'+n;
+  window.open('https://wa.me/'+n,'_blank');
+}
+
+function togglePaid(id){
+ const c=clients.find(x=>String(x.id)===String(id)); if(!c)return;
+ c.pago = c.pago===false ? true : false; save(); render();
+}
+function addOneMonth(dateStr){
+ const base=dateOnly(dateStr) || today(); const day=base.getDate();
+ const d=new Date(base.getFullYear(),base.getMonth()+1,1,12); const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+ d.setDate(Math.min(day,last)); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function renewClient(id){
+ const c=clients.find(x=>String(x.id)===String(id)); if(!c)return;
+ const nv=addOneMonth(c.venc); if(!confirm(`Confirmar renovação de ${c.nome||'cliente'} por ${money(c.valor)}?\nNovo vencimento: ${fmtDate(nv)}`))return;
+ c.venc=nv; c.pago=true;
+ const mk=new Date().toISOString().slice(0,7); if(!monthlyStats[mk]) monthlyStats[mk]={renovacoes:0,recebido:0,gastos:0};
+ monthlyStats[mk].renovacoes++; monthlyStats[mk].recebido+=Number(c.valor||0); monthlyStats[mk].gastos+=Number(c.gasto||0);
+ save(); render();
+}
+function chargeWhats(id){
+ const c=clients.find(x=>String(x.id)===String(id)); if(!c||!c.whats)return;
+ let n=String(c.whats).replace(/\D/g,''); if(n&&!n.startsWith('55')&&n.length<=11)n='55'+n;
+ const when=c.venc?` com vencimento em ${esc(fmtDate(c.venc))}`:'';
+ const msg=`Olá, ${c.nome||''}! Sua renovação${when} está pendente. O valor é ${money(c.valor)}. Caso queira renovar, me avise. 😊`;
+ window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank');
+}
+function renderBackupNote(){
+ const el=document.getElementById('backupNote'); if(!el)return;
+ if(!lastBackup){el.className='backup-note backup-warn';el.textContent='⚠️ Nenhum backup registrado neste aparelho. Faça um backup de segurança.';return;}
+ const d=new Date(lastBackup), days=Math.floor((Date.now()-d.getTime())/86400000);
+ el.className='backup-note'+(days>=7?' backup-warn':''); el.textContent=`Último backup: ${d.toLocaleString('pt-BR')}${days>=7?' — ⚠️ recomendado fazer um novo backup':''}`;
+}
+function openReport(){ document.getElementById('reportMonth').value=new Date().toISOString().slice(0,7); renderReport(); document.getElementById('reportModal').classList.add('open'); }
+function closeReport(){document.getElementById('reportModal').classList.remove('open');}
+function reportData(){ const mk=document.getElementById('reportMonth').value||new Date().toISOString().slice(0,7), x=monthlyStats[mk]||{}; return {mk,renovacoes:Number(x.renovacoes||0),recebido:Number(x.recebido||0),gastos:Number(x.gastos||0)}; }
+function renderReport(){ const r=reportData(); const [y,m]=r.mk.split('-'); document.getElementById('reportContent').innerHTML=`<table class="report-table"><tr><th>Período</th><td>${m}/${y}</td></tr><tr><th>Renovações registradas</th><td>${r.renovacoes}</td></tr><tr><th>Recebido</th><td>${money(r.recebido)}</td></tr><tr><th>Gastos das renovações</th><td>${money(r.gastos)}</td></tr><tr><th>Lucro das renovações</th><td>${money(r.recebido-r.gastos)}</td></tr><tr><th>Clientes cadastrados</th><td>${clients.length}</td></tr></table><p style="font-size:12px;color:#6b7280">Os totais de renovações começam a ser contabilizados a partir desta versão. Não é mantido histórico individual de pagamentos.</p>`; }
+function exportReport(){ const r=reportData(); const csv='Indicador;Valor\nPeríodo;'+r.mk+'\nRenovações;'+r.renovacoes+'\nRecebido;'+r.recebido.toFixed(2).replace('.',',')+'\nGastos;'+r.gastos.toFixed(2).replace('.',',')+'\nLucro;'+(r.recebido-r.gastos).toFixed(2).replace('.',',')+'\nClientes;'+clients.length; downloadText('relatorio-p2p-'+r.mk+'.csv',csv,'text/csv;charset=utf-8'); }
+function downloadText(name,text,type){ const blob=new Blob(['\ufeff'+text],{type}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},3000); }
+
+function exportBackup() {
+  // Diagnóstico visível: confirma que o clique chegou à função antes de tentar baixar.
+  try {
+    const out={versao:9,geradoEm:new Date().toISOString(),clientes:clients,resumoMensal:monthlyStats};
+    const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='backup-controle-p2p-completo.json';
+    a.style.display='none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>{
+      if(a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    },3000);
+    lastBackup=new Date().toISOString(); cloudWrite('lastBackup',lastBackup); renderBackupNote();
+    setTimeout(()=>alert(`Backup exportado com sucesso — ${clients.length} clientes.`),350);
+  } catch(e) {
+    alert('Não foi possível exportar o backup: '+(e?.message||e));
+  }
+}
+function importBackup(ev) {
+  const file=ev.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try {
+      const d=JSON.parse(reader.result);
+      const arr=Array.isArray(d)?d:d.clientes;
+      if(!Array.isArray(arr)) throw new Error();
+      if(!confirm(`Importar ${arr.length} clientes e substituir os dados atuais?`)) return;
+      clients=arr.map(c=>({
+        id:/^[a-zA-Z0-9_.-]+$/.test(String(c.id??"")) ? c.id : crypto.randomUUID(),
+        criadoEm:c.criadoEm??null,
+        nome:c.nome||'',
+        servidor:c.servidor||'',
+        valor:Number(c.valor??c.valorCliente??0),
+        gasto:Number(c.gasto??c.custo??0),
+        venc:c.venc||c.vencimento||'',
+        app:c.app||c.aplicativo||'',
+        mac:c.mac||'',
+        whats:c.whats||c.whatsapp||'',
+        m3u:c.m3u||'',
+        painel:c.painel||'',
+        pago:c.pago!==false
+      }));
+      clients=Array.from(new Map(clients.map(c=>[String(c.id),c])).values());
+      if(d && !Array.isArray(d) && d.resumoMensal && typeof d.resumoMensal==='object') monthlyStats=d.resumoMensal;
+      save(); populateServers(); render(); alert('Backup importado com sucesso.');
+    } catch(e) { alert('Arquivo de backup inválido.'); }
+    ev.target.value='';
+  };
+  reader.readAsText(file);
+}
+</script>
+<script src="cloud.js"></script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+}
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); deferredPrompt = e;
+  const b=document.getElementById('installAppBtn'); if(b) b.style.display='inline-flex';
+});
+window.installControleP2P = async function(){
+  if(!deferredPrompt){ alert('No Android, abra o menu do navegador e toque em “Instalar app” ou “Adicionar à tela inicial”.'); return; }
+  deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null;
+  const b=document.getElementById('installAppBtn'); if(b) b.style.display='none';
+};
+</script>
+</body>
+</html>
