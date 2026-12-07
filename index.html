@@ -228,6 +228,7 @@ function load() {
   render();
 }
 function save() {
+  for(const c of clients)if(expiredMonthly(c))c.pago=false;
   cloudSave();
 }
 function money(v) {
@@ -246,6 +247,10 @@ function diffDays(s) {
   const d=dateOnly(s); if(!d) return null;
   return Math.round((d-today())/86400000);
 }
+// Mensalidades vencidas ficam pendentes sem modificar o histórico de recebimentos.
+function isMonthly(c){return !isReseller(c)||isCS(c);}
+function expiredMonthly(c){return isMonthly(c)&&!!c.venc&&diffDays(c.venc)<0;}
+function effectivePaid(c){return c.pago!==false&&!expiredMonthly(c);}
 function statusOf(c) {
   if(!c.venc) return 'nodate';
   const diff=diffDays(c.venc);
@@ -286,7 +291,12 @@ function setTab(tab, el) {
   el.classList.add('active');
   render();
 }
+let lastRenderedDay;
+function refreshDueStatus(){if(lastRenderedDay&&lastRenderedDay!==today().getTime()&&!document.getElementById("appShell").hidden&&!document.querySelector(".modal.open"))render();}
+window.addEventListener("focus",refreshDueStatus);
+setInterval(refreshDueStatus,30000);
 function render() {
+  lastRenderedDay=today().getTime();
   const q=document.getElementById('search').value.trim().toLowerCase();
   const srv=document.getElementById('serverFilter').value;
   const visible=clients.filter(c=>{
@@ -319,7 +329,7 @@ function render() {
   const soon=clients.filter(c=>statusOf(c)==='soon').length;
   const expired=clients.filter(c=>statusOf(c)==='expired').length;
   const active=clients.filter(c=>statusOf(c)==='valid' || statusOf(c)==='soon').length;
-  const revenue=clients.filter(c=>c.pago!==false).reduce((s,c)=>s+Number(c.valor||0),0);
+  const revenue=clients.filter(effectivePaid).reduce((s,c)=>s+Number(c.valor||0),0);
   const costs=clients.reduce((s,c)=>s+Number(c.gasto||0),0);
   const mk=new Date().toISOString().slice(0,7), ms=monthlyStats[mk]||{};
   document.getElementById('stTotal').textContent=clients.length;
@@ -348,14 +358,14 @@ function render() {
           <div style="color:#64b5ff;font-weight:700">${esc(c.servidor||'Sem servidor')}</div>
         </div>
         ${statusLabel(c)}
-        <span class="badge ${c.pago===false?'pending':'paid'}">${c.pago===false?'Pendente':'Pago'}</span>
+        <span class="badge ${!effectivePaid(c)?'pending':'paid'}">${!effectivePaid(c)?'Pendente':'Pago'}</span>
       </div>
       <div class="meta compact-meta">
         <div class="due-date"><small>Vencimento</small><b>${esc(fmtDate(c.venc))}</b></div>
         <div><small>Valor</small><b>${money(c.valor)}</b></div>
         <div><small>Gasto</small><b>${money(c.gasto)}</b></div>
         <div><small>Lucro</small><b>${money(Number(c.valor||0)-Number(c.gasto||0))}</b></div>
-      </div><details class="client-detail"><summary>Mais detalhes e ações</summary><div class="meta">
+      </div><div class="client-detail"><div class="meta compact-meta">
         <div><small>Aplicativo</small><b>${esc(c.app||'—')}</b></div>
         <div><small>MAC / código</small><b>${esc(c.mac||'—')}</b></div>
         <div><small>WhatsApp</small><b>${esc(c.whats||'—')}</b></div>
@@ -364,10 +374,10 @@ function render() {
         <button onclick="viewClientAccess('${String(c.id).replaceAll("'","")}')">👁️ Visualizar dados de acesso</button>
         <button onclick="editClient('${String(c.id).replaceAll("'","")}')">Editar</button>
         
-        <button onclick="togglePaid('${String(c.id).replaceAll("'","")}')">${c.pago===false?'Marcar pago':'Marcar pendente'}</button>
+        <button onclick="togglePaid('${String(c.id).replaceAll("'","")}')">${expiredMonthly(c)?'Renove para marcar pago':!effectivePaid(c)?'Marcar pago':'Marcar pendente'}</button>
         
         <button class="btn-danger" onclick="deleteClient('${String(c.id).replaceAll("'","")}')">Excluir</button>
-      </div></details><div class="client-actions quick-actions">${c.whats?`<button class="btn-green" onclick="chargeWhats('${String(c.id).replaceAll("'","")}')">Cobrar WhatsApp</button>`:''}<button class="btn-primary" onclick="renewClient('${String(c.id).replaceAll("'","")}')">🔄 Renovar +1 mês</button></div>
+      </div></div><div class="client-actions quick-actions">${c.whats?`<button class="btn-green" onclick="chargeWhats('${String(c.id).replaceAll("'","")}')">Cobrar WhatsApp</button>`:''}<button class="btn-primary" onclick="renewClient('${String(c.id).replaceAll("'","")}')">🔄 Renovar +1 mês</button></div>
     </div>
   `).join('');
 }
@@ -466,9 +476,9 @@ function resaleCycle(c,day=localDay()){const anchor=c.venc;if(!/^\d{4}-\d{2}-\d{
 function legacyInCycle(c,day=localDay()){const w=resaleCycle(c,day);return !!w&&(c.legacyCycleEnd||c.venc)>=w.start&&(c.legacyCycleEnd||c.venc)<=w.end&&(legacyCredits(c)!==null||Number(c.valor||0)!==0||Number(c.gasto||0)!==0);}
 function cycleSales(c,day=localDay()){const w=resaleCycle(c,day);return w?salesOf(c).filter(v=>v.date>=w.start&&v.date<=w.end):[];}
 function cycleTotals(c,day=localDay()){const t=salesTotals(cycleSales(c,day));if(legacyInCycle(c,day)){const r=Math.round(Number(c.valor||0)*100),g=Math.round(Number(c.gasto||0)*100);t.qty+=legacyCredits(c)||0;t.revenue+=r;t.cost+=g;if(c.pago!==false){t.paidRevenue+=r;t.profit+=r-g;}else t.pending+=r;}return t;}
-function renderResaleSummary(){const el=document.getElementById('resaleSummary');el.hidden=currentPage!=='resellers';if(el.hidden)return;const a=clients.filter(c=>isReseller(c)&&isCS(c)===(resaleMode==='cs'));if(resaleMode==='cs'){const r=a.reduce((t,c)=>t+(c.pago===false?0:Number(c.valor||0)),0),g=a.reduce((t,c)=>t+Number(c.gasto||0),0);el.innerHTML=`<h3>Revendas CS (${a.length})</h3><div class="meta"><div><small>Receita paga</small><b>${money(r)}</b></div><div><small>Gastos</small><b>${money(g)}</b></div><div><small>Resultado</small><b>${money(r-g)}</b></div></div>`;return;}const t=a.reduce((sum,c)=>{const v=cycleTotals(c);for(const k in sum)sum[k]+=v[k];return sum;},salesTotals([]));el.innerHTML=`<h3>Revendas (${a.length}) · vendas nos ciclos atuais</h3><div class="meta"><div><small>Créditos</small><b>${t.qty}</b></div><div><small>Valor vendido</small><b>${money(t.revenue/100)}</b></div><div><small>Gasto</small><b>${money(t.cost/100)}</b></div><div><small>Lucro (vendas pagas)</small><b>${money(t.profit/100)}</b></div></div>`;}
+function renderResaleSummary(){const el=document.getElementById('resaleSummary');el.hidden=currentPage!=='resellers';if(el.hidden)return;const a=clients.filter(c=>isReseller(c)&&isCS(c)===(resaleMode==='cs'));if(resaleMode==='cs'){const r=a.reduce((t,c)=>t+(!effectivePaid(c)?0:Number(c.valor||0)),0),g=a.reduce((t,c)=>t+Number(c.gasto||0),0);el.innerHTML=`<h3>Revendas CS (${a.length})</h3><div class="meta"><div><small>Receita paga</small><b>${money(r)}</b></div><div><small>Gastos</small><b>${money(g)}</b></div><div><small>Resultado</small><b>${money(r-g)}</b></div></div>`;return;}const t=a.reduce((sum,c)=>{const v=cycleTotals(c);for(const k in sum)sum[k]+=v[k];return sum;},salesTotals([]));el.innerHTML=`<h3>Revendas (${a.length}) · vendas nos ciclos atuais</h3><div class="meta"><div><small>Créditos</small><b>${t.qty}</b></div><div><small>Valor vendido</small><b>${money(t.revenue/100)}</b></div><div><small>Gasto</small><b>${money(t.cost/100)}</b></div><div><small>Lucro (vendas pagas)</small><b>${money(t.profit/100)}</b></div></div>`;}
 function resellerCard(c){const id=esc(JSON.stringify(String(c.id))),a=salesOf(c).slice().sort((x,y)=>y.date.localeCompare(x.date)),w=resaleCycle(c),m=cycleSales(c),t=cycleTotals(c),old=legacyCredits(c),legacy=legacyInCycle(c),qty=t.qty,rev=t.revenue/100,cost=t.cost/100,profit=t.profit/100;return `<div class="client"><div class="client-top"><div><h3>${esc(c.nome)}</h3><div>${esc(c.servidor||'Revenda')}</div></div><span class="badge ${t.pending?'pending':'paid'}">${t.pending?'Pendente':(m.length||legacy)?'Pago':'Sem vendas'}</span></div><p style="font-size:12px;color:var(--muted)">${legacy?'Inclui saldo anterior atribuído ao vencimento cadastrado':'Vendas registradas neste ciclo'}</p><div class="meta"><div><small>Vencimento do ciclo</small><b>${w?fmtDate(w.end):'—'}</b></div><div><small>Período (30 dias)</small><b>${w?fmtDate(w.start)+' a '+fmtDate(w.end):'Defina em Editar'}</b></div><div><small>Créditos</small><b>${qty??'—'}</b></div><div><small>Valor</small><b>${money(rev)}</b></div><div><small>Gasto</small><b>${money(cost)}</b></div><div><small>Lucro (pago)</small><b>${money(profit)}</b></div><div><small>Valor por crédito${qty?' (média)':''}</small><b>${qty?money(rev/qty):'—'}</b></div><div><small>WhatsApp</small><b>${esc(c.whats||'—')}</b></div></div><div class="client-actions"><button class="btn-primary" onclick="openSale(${id})">+ Créditos</button><button onclick="editClient(${id})">Editar</button><button onclick="viewClientAccess(${id})">Dados de acesso</button>${c.whats?`<button class="btn-green" onclick="resaleWhats(${id})">WhatsApp</button>`:''}</div><details><summary>Histórico e mais opções</summary>${(old!==null||Number(c.valor||0)||Number(c.gasto||0))?`<p>Saldo anterior (ciclo com vencimento ${fmtDate(c.legacyCycleEnd||c.venc)}): ${old??'—'} créditos · ${money(c.valor)} · gasto ${money(c.gasto)}</p>`:''}${a.map(v=>{const vid=esc(JSON.stringify(v.id));return `<div class="panel"><b>${fmtDate(v.date)} · ${v.qty} créditos · ${money(saleRevenue(v)/100)}</b><p>Gasto: ${money(saleExpense(v)/100)} · Lucro: ${money((saleRevenue(v)-saleExpense(v))/100)} · ${v.paid?'Pago':'Pendente'}</p><div class="client-actions"><button onclick="openSale(${id},${vid})">Editar</button><button onclick="toggleSale(${id},${vid})">${v.paid?'Marcar pendente':'Marcar pago'}</button><button class="btn-danger" onclick="removeSale(${id},${vid})">Excluir venda</button></div></div>`}).join('')}<button class="btn-danger" onclick="deleteClient(${id})">Excluir cadastro</button></details></div>`;}
-function csCard(c){const id=esc(JSON.stringify(String(c.id)));return `<div class="client"><div class="client-top"><div><h3>${esc(c.nome)}</h3><div>${esc(c.servidor||'CS')}</div></div>${statusLabel(c)}<span class="badge ${c.pago===false?'pending':'paid'}">${c.pago===false?'Pendente':'Pago'}</span></div><div class="meta compact-meta"><div class="due-date"><small>Vencimento</small><b>${esc(fmtDate(c.venc))}</b></div><div><small>Logins ativos</small><b>${c.csLogins??'Não informado'}</b></div><div><small>Valor por login</small><b>${c.csPrice==null?'—':money(c.csPrice/100)}</b></div><div><small>Custo por login</small><b>${c.csCost==null?'—':money(c.csCost/100)}</b></div><div><small>Valor mensal</small><b>${money(c.valor)}</b></div><div><small>Gasto</small><b>${money(c.gasto)}</b></div><div><small>Lucro ${c.pago===false?'previsto':'pago'}</small><b>${money(Number(c.valor||0)-Number(c.gasto||0))}</b></div><div><small>WhatsApp</small><b>${esc(c.whats||'—')}</b></div></div><div class="client-actions"><button class="btn-primary" onclick="openCS(${id})">Atualizar logins</button><button onclick="editClient(${id})">Editar</button><button onclick="viewClientAccess(${id})">Dados de acesso</button><button onclick="renewClient(${id})">Renovar +1 mês</button><button onclick="togglePaid(${id})">${c.pago===false?'Marcar pago':'Marcar pendente'}</button>${c.whats?`<button class="btn-green" onclick="chargeWhats(${id})">Cobrar WhatsApp</button>`:''}<button class="btn-danger" onclick="deleteClient(${id})">Excluir</button></div></div>`;}
+function csCard(c){const id=esc(JSON.stringify(String(c.id)));return `<div class="client"><div class="client-top"><div><h3>${esc(c.nome)}</h3><div>${esc(c.servidor||'CS')}</div></div>${statusLabel(c)}<span class="badge ${!effectivePaid(c)?'pending':'paid'}">${!effectivePaid(c)?'Pendente':'Pago'}</span></div><div class="meta compact-meta"><div class="due-date"><small>Vencimento</small><b>${esc(fmtDate(c.venc))}</b></div><div><small>Logins ativos</small><b>${c.csLogins??'Não informado'}</b></div><div><small>Valor por login</small><b>${c.csPrice==null?'—':money(c.csPrice/100)}</b></div><div><small>Custo por login</small><b>${c.csCost==null?'—':money(c.csCost/100)}</b></div><div><small>Valor mensal</small><b>${money(c.valor)}</b></div><div><small>Gasto</small><b>${money(c.gasto)}</b></div><div><small>Lucro ${!effectivePaid(c)?'previsto':'pago'}</small><b>${money(Number(c.valor||0)-Number(c.gasto||0))}</b></div><div><small>WhatsApp</small><b>${esc(c.whats||'—')}</b></div></div><div class="client-actions"><button class="btn-primary" onclick="openCS(${id})">Atualizar logins</button><button onclick="editClient(${id})">Editar</button><button onclick="viewClientAccess(${id})">Dados de acesso</button><button onclick="renewClient(${id})">Renovar +1 mês</button><button onclick="togglePaid(${id})">${expiredMonthly(c)?'Renove para marcar pago':!effectivePaid(c)?'Marcar pago':'Marcar pendente'}</button>${c.whats?`<button class="btn-green" onclick="chargeWhats(${id})">Cobrar WhatsApp</button>`:''}<button class="btn-danger" onclick="deleteClient(${id})">Excluir</button></div></div>`;}
 let csId=null;
 function openCS(id){const c=clients.find(x=>String(x.id)===id);if(!c||!isCS(c))return;csId=id;document.getElementById('csName').textContent=c.nome;for(const [k,v] of [['csQty',c.csLogins],['csUnit',c.csPrice==null?null:c.csPrice/100],['csExpense',c.csCost==null?null:c.csCost/100]])document.getElementById(k).value=v??'';csPreview();document.getElementById('csModal').classList.add('open');}
 function csValues(){const a=['csQty','csUnit','csExpense'].map(id=>document.getElementById(id));if(a.some(e=>e.value===''||!e.checkValidity()))return null;const [q,p,g]=a.map(e=>Number(e.value));const price=Math.round(p*100),cost=Math.round(g*100);if(!Number.isSafeInteger(q)||q<0||!Number.isSafeInteger(q*Math.max(price,cost)))return null;return {q,price,cost};}
@@ -535,6 +545,7 @@ function openWhats(encoded) {
 
 function togglePaid(id){
  const c=clients.find(x=>String(x.id)===String(id)); if(!c)return;
+ if(expiredMonthly(c)){alert("Mensalidade vencida. Use Renovar para registrar o pagamento e atualizar o vencimento.");return;}
  c.pago = c.pago===false ? true : false; save(); render();
 }
 function addOneMonth(dateStr){
@@ -544,7 +555,7 @@ function addOneMonth(dateStr){
 }
 function renewClient(id){
  const c=clients.find(x=>String(x.id)===String(id)); if(!c)return;
- const nv=addOneMonth(c.venc); if(!confirm(`Confirmar renovação de ${c.nome||'cliente'} por ${money(c.valor)}?\nNovo vencimento: ${fmtDate(nv)}`))return;
+ const nv=addOneMonth(expiredMonthly(c)?null:c.venc); if(!confirm(`Confirmar renovação de ${c.nome||'cliente'} por ${money(c.valor)}?\nNovo vencimento: ${fmtDate(nv)}`))return;
  c.venc=nv; c.pago=true;
  const mk=new Date().toISOString().slice(0,7); if(!monthlyStats[mk]) monthlyStats[mk]={renovacoes:0,recebido:0,gastos:0};
  monthlyStats[mk].renovacoes++; monthlyStats[mk].recebido+=Number(c.valor||0); monthlyStats[mk].gastos+=Number(c.gasto||0);
