@@ -158,7 +158,7 @@ input::placeholder{color:#90a4bd}
     <button class="tab" data-tab="nodate" onclick="setTab('nodate',this)">Sem vencimento</button>
   </div>
 
-<div id="resaleSummary" class="panel" hidden></div><div id="list" class="list"></div></section>
+<div id="resaleModes" class="actions" hidden style="display:none;margin:12px 0"><button id="creditMode" onclick="setResaleMode('credit')">Revendas por créditos</button><button id="csMode" onclick="setResaleMode('cs')">Revendas CS</button></div><div id="resaleSummary" class="panel" hidden></div><div id="list" class="list"></div></section>
 <section id="financePage" hidden><div class="page-heading"><div><small>RESULTADOS</small><h2>Financeiro</h2></div></div><div id="financeStats" class="stats"></div><section class="panel"><h3>Histórico de renovações</h3><div id="historyChart"></div><button class="btn-primary" onclick="openReport()">Relatório mensal / CSV</button></section></section>
 <section id="settingsPage" hidden><div class="page-heading"><div><small>PREFERÊNCIAS</small><h2>Configurações</h2></div></div><div class="panel settings-panel"><h3>Aparência</h3><button onclick="toggleTheme()" id="themeButton">Ativar tema claro</button><h3>Sincronização e backup</h3><button onclick="cloudSync()">Sincronizar agora</button><button onclick="exportBackup()">Exportar backup</button><button onclick="document.getElementById('importFile').click()">Importar backup</button><input id="importFile" type="file" accept=".json,application/json" hidden onchange="importBackup(event)"><div id="backupNote" class="backup-note"></div><button id="installAppBtn" style="display:none" onclick="installControleP2P()">Instalar aplicativo</button><button onclick="cloudLogout()">Sair da conta</button></div></section>
 </main><button class="fab btn-primary" onclick="openForm()" aria-label="Novo cliente">+</button><nav class="bottom-nav" aria-label="Navegação principal"><button data-page="home" onclick="navigate('home')" class="selected" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10H3z M9 20v-7h6v7"/></svg><span>Início</span></button><button data-page="users" onclick="navigate('users')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M17 4a4 4 0 0 1 0 7 M22 21v-2a4 4 0 0 0-3-4"/></svg><span>Clientes</span></button><button data-page="resellers" onclick="navigate('resellers')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-5 9 5v11H3z M3 9l9 5 9-5 M12 14v6"/></svg><span>Revendas</span></button><button data-page="calendar" onclick="navigate('calendar')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3z M7 2v6 M17 2v6 M3 10h18"/></svg><span>Vencimentos</span></button><button data-page="finance" onclick="navigate('finance')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18 M5 16V9 M12 16V4 M19 16v-5"/></svg><span>Financeiro</span></button><button data-page="settings" onclick="navigate('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2"/></svg><span>Ajustes</span></button></nav>
@@ -166,7 +166,7 @@ input::placeholder{color:#90a4bd}
   <div class="modal-card">
     <h2 id="formTitle" style="margin-top:0">Novo cliente</h2>
     <div class="modal-grid">
-      <label class="full"><span>Nome</span><input id="fNome"></label><label><span>Tipo de cadastro</span><select id="fTipo" onchange="resaleFormMode()"><option value="cliente">Cliente</option><option value="revenda">Revenda</option></select></label>
+      <label class="full"><span>Nome</span><input id="fNome"></label><label><span>Tipo de cadastro</span><select id="fTipo" onchange="resaleFormMode()"><option value="cliente">Cliente</option><option value="revenda">Revenda por créditos</option><option value="cs">Revenda CS</option></select></label>
       <label><span>Servidor</span><input id="fServidor"></label>
       <label><span>Aplicativo</span><input id="fApp"></label>
       <label><span>Valor cobrado</span><input id="fValor" type="number" step="0.01"></label>
@@ -184,7 +184,7 @@ input::placeholder{color:#90a4bd}
   </div>
 </div>
 
-<div id="saleModal" class="modal" onclick="if(event.target===this)closeSale()"><div class="modal-card"><h2>Adicionar créditos</h2><p id="saleName"></p><div class="modal-grid"><label><span>Quantidade de créditos</span><input id="saleQty" type="number" min="1" step="1" oninput="salePreview()"></label><label><span>Valor por crédito (R$)</span><input id="salePrice" type="number" min="0" step="0.01" oninput="salePreview()" required></label><label><span>Custo por crédito (R$)</span><input id="saleCost" type="number" min="0" step="0.01" oninput="salePreview()" required></label><label><span>Pagamento</span><select id="salePaid" onchange="salePreview()"><option value="yes">Pago</option><option value="no">Pendente</option></select></label><details class="full"><summary>Alterar data da venda</summary><label><span>Data da venda</span><input id="saleDate" type="date" required></label></details></div><p id="salePreview" aria-live="polite"></p><div class="modal-foot"><button onclick="closeSale()">Cancelar</button><button class="btn-primary" onclick="saveSale()">Salvar</button></div></div></div>
+<div id="csModal" class="modal"><div class="modal-card"><h2>Atualizar logins ativos</h2><p id="csName"></p><div class="modal-grid"><label><span>Logins ativos</span><input id="csQty" type="number" min="0" step="1" oninput="csPreview()"></label><label><span>Valor por login (R$)</span><input id="csUnit" type="number" min="0" step="0.01" oninput="csPreview()"></label><label><span>Custo por login (R$)</span><input id="csExpense" type="number" min="0" step="0.01" oninput="csPreview()"></label></div><p id="csPreview"></p><div class="modal-foot"><button onclick="closeCS()">Cancelar</button><button class="btn-primary" onclick="saveCS()">Salvar</button></div></div></div><div id="saleModal" class="modal" onclick="if(event.target===this)closeSale()"><div class="modal-card"><h2>Adicionar créditos</h2><p id="saleName"></p><div class="modal-grid"><label><span>Quantidade de créditos</span><input id="saleQty" type="number" min="1" step="1" oninput="salePreview()"></label><label><span>Valor por crédito (R$)</span><input id="salePrice" type="number" min="0" step="0.01" oninput="salePreview()" required></label><label><span>Custo por crédito (R$)</span><input id="saleCost" type="number" min="0" step="0.01" oninput="salePreview()" required></label><label><span>Pagamento</span><select id="salePaid" onchange="salePreview()"><option value="yes">Pago</option><option value="no">Pendente</option></select></label><details class="full"><summary>Alterar data da venda</summary><label><span>Data da venda</span><input id="saleDate" type="date" required></label></details></div><p id="salePreview" aria-live="polite"></p><div class="modal-foot"><button onclick="closeSale()">Cancelar</button><button class="btn-primary" onclick="saveSale()">Salvar</button></div></div></div>
 <div id="accessModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="accessTitle" onclick="if(event.target===this)closeAccess()">
  <div class="modal-card">
   <h2 id="accessTitle" style="margin-top:0">🔐 Dados de acesso</h2>
@@ -273,6 +273,9 @@ function populateServers() {
   sel.value=servers.includes(cur)?cur:'';
 }
 function isReseller(c) { return c.tipo ? c.tipo==='revenda' : /\b(revenda|painel)\s*$/i.test(String(c.nome||'').trim()); }
+let resaleMode='credit';
+function isCS(c){return isReseller(c)&&(c.resaleMode==='cs'||(c.resaleMode!=='credit'&&/\bcs\b/i.test([c.servidor,c.app,c.nome].join(' '))));}
+function setResaleMode(mode){resaleMode=mode;render();}
 function setTab(tab, el) {
   currentTab=tab;
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
@@ -283,7 +286,7 @@ function render() {
   const q=document.getElementById('search').value.trim().toLowerCase();
   const srv=document.getElementById('serverFilter').value;
   const visible=clients.filter(c=>{
-    if(currentPage==='resellers' ? !isReseller(c) : isReseller(c)) return false;
+    if(currentPage==='resellers' ? (!isReseller(c)||(isCS(c)!==(resaleMode==='cs'))) : (currentPage==='calendar'?isReseller(c)&&!isCS(c):isReseller(c))) return false;
     if(currentPage==='calendar' && !['soon','expired'].includes(statusOf(c))) return false;
     if(currentPage!=='resellers' && currentTab!=='all' && statusOf(c)!==currentTab) return false;
     if(srv && c.servidor!==srv) return false;
@@ -307,7 +310,7 @@ function render() {
     return String(a.nome).localeCompare(String(b.nome),'pt-BR');
   });
 
-  if(currentPage==='resellers') document.getElementById('clientHeading').textContent='Revendas ('+clients.filter(isReseller).length+')';
+  document.getElementById('resaleModes').style.display=currentPage==='resellers'?'flex':'none';document.getElementById('resaleModes').hidden=currentPage!=='resellers'; for(const [id,mode] of [['creditMode','credit'],['csMode','cs']])document.getElementById(id).classList.toggle('btn-primary',resaleMode===mode); if(currentPage==='resellers') document.getElementById('clientHeading').textContent='Revendas ('+clients.filter(isReseller).length+')';
   const limit=Math.max(1,Number(document.getElementById('daysSoon').value||7));
   const soon=clients.filter(c=>statusOf(c)==='soon').length;
   const expired=clients.filter(c=>statusOf(c)==='expired').length;
@@ -328,12 +331,12 @@ function render() {
 
   const list=document.getElementById('list');
   renderResaleSummary();
-  if(currentPage==='resellers'){list.innerHTML=visible.length?visible.map(resellerCard).join(''):'<div class="empty">Nenhuma revenda encontrada.</div>';return;}
+  if(currentPage==='resellers'){list.innerHTML=visible.length?visible.map(c=>isCS(c)?csCard(c):resellerCard(c)).join(''):'<div class="empty">Nenhuma revenda encontrada.</div>';return;}
   if(!visible.length) {
     list.innerHTML='<div class="empty">Nenhum cliente encontrado neste filtro.</div>';
     return;
   }
-  list.innerHTML=visible.map(c=>`
+  list.innerHTML=visible.map(c=>isCS(c)?csCard(c):`
     <div class="client">
       <div class="client-top">
         <div>
@@ -390,17 +393,17 @@ try{applyTheme(localStorage.getItem('p2p-theme')==='light'?'light':'dark');}catc
 function openForm() {
   editingId=null;
   document.getElementById('formTitle').textContent=currentPage==='resellers'?'Nova revenda':'Novo cliente';
-  document.getElementById('fTipo').value=currentPage==='resellers'?'revenda':'cliente';
+  document.getElementById('fTipo').value=currentPage==='resellers'?(resaleMode==='cs'?'cs':'revenda'):'cliente';
   ['fNome','fServidor','fApp','fValor','fGasto','fVenc','fWhats','fMac','fM3u','fPainel'].forEach(id=>document.getElementById(id).value='');
   resaleFormMode(); document.getElementById('modal').classList.add('open');
 }
-function resaleFormMode(){const r=document.getElementById('fTipo').value==='revenda';document.getElementById('fVenc').closest('label').querySelector('span').textContent=r?'Vencimento do ciclo (30 dias)':'Vencimento';for(const id of ['fApp','fValor','fGasto','fMac','fM3u'])document.getElementById(id).closest('label').style.display=r?'none':'';}
+function resaleFormMode(){const type=document.getElementById('fTipo').value,r=type==='revenda',cs=type==='cs';document.getElementById('fVenc').closest('label').querySelector('span').textContent=r?'Vencimento do ciclo (30 dias)':'Vencimento';for(const id of ['fApp','fValor','fGasto','fMac','fM3u'])document.getElementById(id).closest('label').style.display=(r||(cs&&['fApp','fMac','fM3u'].includes(id)))?'none':'';}
 function closeForm() { document.getElementById('modal').classList.remove('open'); }
 function editClient(id) {
   const c=clients.find(x=>String(x.id)===String(id)); if(!c) return;
   editingId=c.id;
   document.getElementById('formTitle').textContent=isReseller(c)?'Editar revenda':'Editar cliente';
-  document.getElementById('fTipo').value=isReseller(c)?'revenda':'cliente';
+  document.getElementById('fTipo').value=isCS(c)?'cs':isReseller(c)?'revenda':'cliente';
   document.getElementById('fNome').value=c.nome||'';
   document.getElementById('fServidor').value=c.servidor||'';
   document.getElementById('fApp').value=c.app||'';
@@ -420,7 +423,8 @@ function saveClient() {
     id: editingId ?? crypto.randomUUID(),
     criadoEm: existing?.criadoEm ?? (editingId===null ? Date.now() : null),
     nome:document.getElementById('fNome').value.trim(),
-    tipo:document.getElementById('fTipo').value,
+    tipo:document.getElementById('fTipo').value==='cs'?'revenda':document.getElementById('fTipo').value,
+    resaleMode:document.getElementById('fTipo').value==='cs'?'cs':document.getElementById('fTipo').value==='revenda'?'credit':null,
     servidor:document.getElementById('fServidor').value.trim(),
     app:document.getElementById('fApp').value.trim(),
     valor:Number(document.getElementById('fValor').value||0),
@@ -432,6 +436,7 @@ function saveClient() {
     painel:document.getElementById('fPainel').value.trim(),
     pago: existing?.pago ?? true
   };
+  if(obj.resaleMode==='cs'&&existing?.csLogins!=null&&(obj.valor!==Number(existing.valor)||obj.gasto!==Number(existing.gasto))){obj.csLogins=null;obj.csPrice=null;obj.csCost=null;}
   if(existing&&isReseller(existing)&&!obj.legacyCycleEnd&&existing.venc)obj.legacyCycleEnd=existing.venc;
   if(obj.tipo==='revenda'&&!obj.venc){alert('Informe o vencimento do ciclo de 30 dias.');return;}
   for(const [label,url] of [['M3U',obj.m3u],['painel',obj.painel]]) {
@@ -457,8 +462,15 @@ function resaleCycle(c,day=localDay()){const anchor=c.venc;if(!/^\d{4}-\d{2}-\d{
 function legacyInCycle(c,day=localDay()){const w=resaleCycle(c,day);return !!w&&(c.legacyCycleEnd||c.venc)>=w.start&&(c.legacyCycleEnd||c.venc)<=w.end&&(legacyCredits(c)!==null||Number(c.valor||0)!==0||Number(c.gasto||0)!==0);}
 function cycleSales(c,day=localDay()){const w=resaleCycle(c,day);return w?salesOf(c).filter(v=>v.date>=w.start&&v.date<=w.end):[];}
 function cycleTotals(c,day=localDay()){const t=salesTotals(cycleSales(c,day));if(legacyInCycle(c,day)){const r=Math.round(Number(c.valor||0)*100),g=Math.round(Number(c.gasto||0)*100);t.qty+=legacyCredits(c)||0;t.revenue+=r;t.cost+=g;if(c.pago!==false){t.paidRevenue+=r;t.profit+=r-g;}else t.pending+=r;}return t;}
-function renderResaleSummary(){const el=document.getElementById('resaleSummary');el.hidden=currentPage!=='resellers';if(el.hidden)return;const a=clients.filter(isReseller),t=a.reduce((sum,c)=>{const v=cycleTotals(c);for(const k in sum)sum[k]+=v[k];return sum;},salesTotals([]));el.innerHTML=`<h3>Revendas (${a.length}) · vendas nos ciclos atuais</h3><div class="meta"><div><small>Créditos</small><b>${t.qty}</b></div><div><small>Valor vendido</small><b>${money(t.revenue/100)}</b></div><div><small>Gasto</small><b>${money(t.cost/100)}</b></div><div><small>Lucro (vendas pagas)</small><b>${money(t.profit/100)}</b></div></div>`;}
+function renderResaleSummary(){const el=document.getElementById('resaleSummary');el.hidden=currentPage!=='resellers';if(el.hidden)return;const a=clients.filter(c=>isReseller(c)&&isCS(c)===(resaleMode==='cs'));if(resaleMode==='cs'){const r=a.reduce((t,c)=>t+(c.pago===false?0:Number(c.valor||0)),0),g=a.reduce((t,c)=>t+Number(c.gasto||0),0);el.innerHTML=`<h3>Revendas CS (${a.length})</h3><div class="meta"><div><small>Receita paga</small><b>${money(r)}</b></div><div><small>Gastos</small><b>${money(g)}</b></div><div><small>Resultado</small><b>${money(r-g)}</b></div></div>`;return;}const t=a.reduce((sum,c)=>{const v=cycleTotals(c);for(const k in sum)sum[k]+=v[k];return sum;},salesTotals([]));el.innerHTML=`<h3>Revendas (${a.length}) · vendas nos ciclos atuais</h3><div class="meta"><div><small>Créditos</small><b>${t.qty}</b></div><div><small>Valor vendido</small><b>${money(t.revenue/100)}</b></div><div><small>Gasto</small><b>${money(t.cost/100)}</b></div><div><small>Lucro (vendas pagas)</small><b>${money(t.profit/100)}</b></div></div>`;}
 function resellerCard(c){const id=esc(JSON.stringify(String(c.id))),a=salesOf(c).slice().sort((x,y)=>y.date.localeCompare(x.date)),w=resaleCycle(c),m=cycleSales(c),t=cycleTotals(c),old=legacyCredits(c),legacy=legacyInCycle(c),qty=t.qty,rev=t.revenue/100,cost=t.cost/100,profit=t.profit/100;return `<div class="client"><div class="client-top"><div><h3>${esc(c.nome)}</h3><div>${esc(c.servidor||'Revenda')}</div></div><span class="badge ${t.pending?'pending':'paid'}">${t.pending?'Pendente':(m.length||legacy)?'Pago':'Sem vendas'}</span></div><p style="font-size:12px;color:var(--muted)">${legacy?'Inclui saldo anterior atribuído ao vencimento cadastrado':'Vendas registradas neste ciclo'}</p><div class="meta"><div><small>Vencimento do ciclo</small><b>${w?fmtDate(w.end):'—'}</b></div><div><small>Período (30 dias)</small><b>${w?fmtDate(w.start)+' a '+fmtDate(w.end):'Defina em Editar'}</b></div><div><small>Créditos</small><b>${qty??'—'}</b></div><div><small>Valor</small><b>${money(rev)}</b></div><div><small>Gasto</small><b>${money(cost)}</b></div><div><small>Lucro (pago)</small><b>${money(profit)}</b></div><div><small>Valor por crédito${qty?' (média)':''}</small><b>${qty?money(rev/qty):'—'}</b></div><div><small>WhatsApp</small><b>${esc(c.whats||'—')}</b></div></div><div class="client-actions"><button class="btn-primary" onclick="openSale(${id})">+ Créditos</button><button onclick="editClient(${id})">Editar</button><button onclick="viewClientAccess(${id})">Dados de acesso</button>${c.whats?`<button class="btn-green" onclick="resaleWhats(${id})">WhatsApp</button>`:''}</div><details><summary>Histórico e mais opções</summary>${(old!==null||Number(c.valor||0)||Number(c.gasto||0))?`<p>Saldo anterior (ciclo com vencimento ${fmtDate(c.legacyCycleEnd||c.venc)}): ${old??'—'} créditos · ${money(c.valor)} · gasto ${money(c.gasto)}</p>`:''}${a.map(v=>{const vid=esc(JSON.stringify(v.id));return `<div class="panel"><b>${fmtDate(v.date)} · ${v.qty} créditos · ${money(saleRevenue(v)/100)}</b><p>Gasto: ${money(saleExpense(v)/100)} · Lucro: ${money((saleRevenue(v)-saleExpense(v))/100)} · ${v.paid?'Pago':'Pendente'}</p><div class="client-actions"><button onclick="openSale(${id},${vid})">Editar</button><button onclick="toggleSale(${id},${vid})">${v.paid?'Marcar pendente':'Marcar pago'}</button><button class="btn-danger" onclick="removeSale(${id},${vid})">Excluir venda</button></div></div>`}).join('')}<button class="btn-danger" onclick="deleteClient(${id})">Excluir cadastro</button></details></div>`;}
+function csCard(c){const id=esc(JSON.stringify(String(c.id)));return `<div class="client"><div class="client-top"><div><h3>${esc(c.nome)}</h3><div>${esc(c.servidor||'CS')}</div></div>${statusLabel(c)}<span class="badge ${c.pago===false?'pending':'paid'}">${c.pago===false?'Pendente':'Pago'}</span></div><div class="meta compact-meta"><div><small>Vencimento</small><b>${esc(fmtDate(c.venc))}</b></div><div><small>Logins ativos</small><b>${c.csLogins??'Não informado'}</b></div><div><small>Valor por login</small><b>${c.csPrice==null?'—':money(c.csPrice/100)}</b></div><div><small>Custo por login</small><b>${c.csCost==null?'—':money(c.csCost/100)}</b></div><div><small>Valor mensal</small><b>${money(c.valor)}</b></div><div><small>Gasto</small><b>${money(c.gasto)}</b></div><div><small>Lucro ${c.pago===false?'previsto':'pago'}</small><b>${money(Number(c.valor||0)-Number(c.gasto||0))}</b></div><div><small>WhatsApp</small><b>${esc(c.whats||'—')}</b></div></div><div class="client-actions"><button class="btn-primary" onclick="openCS(${id})">Atualizar logins</button><button onclick="editClient(${id})">Editar</button><button onclick="viewClientAccess(${id})">Dados de acesso</button><button onclick="renewClient(${id})">Renovar +1 mês</button><button onclick="togglePaid(${id})">${c.pago===false?'Marcar pago':'Marcar pendente'}</button>${c.whats?`<button class="btn-green" onclick="chargeWhats(${id})">Cobrar WhatsApp</button>`:''}<button class="btn-danger" onclick="deleteClient(${id})">Excluir</button></div></div>`;}
+let csId=null;
+function openCS(id){const c=clients.find(x=>String(x.id)===id);if(!c||!isCS(c))return;csId=id;document.getElementById('csName').textContent=c.nome;for(const [k,v] of [['csQty',c.csLogins],['csUnit',c.csPrice==null?null:c.csPrice/100],['csExpense',c.csCost==null?null:c.csCost/100]])document.getElementById(k).value=v??'';csPreview();document.getElementById('csModal').classList.add('open');}
+function csValues(){const a=['csQty','csUnit','csExpense'].map(id=>document.getElementById(id));if(a.some(e=>e.value===''||!e.checkValidity()))return null;const [q,p,g]=a.map(e=>Number(e.value));const price=Math.round(p*100),cost=Math.round(g*100);if(!Number.isSafeInteger(q)||q<0||!Number.isSafeInteger(q*Math.max(price,cost)))return null;return {q,price,cost};}
+function csPreview(){const v=csValues();document.getElementById('csPreview').textContent=v?`Valor: ${money(v.q*v.price/100)} · Gasto: ${money(v.q*v.cost/100)} · Lucro: ${money(v.q*(v.price-v.cost)/100)}`:'Informe quantidade e preços reais.';}
+function closeCS(){document.getElementById('csModal').classList.remove('open');csId=null;}
+function saveCS(){const c=clients.find(x=>String(x.id)===csId),v=csValues();if(!c||!v)return alert('Confira os campos.');if(!confirm('Substituir os valores mensais pelos valores calculados?'))return;c.resaleMode='cs';c.csLogins=v.q;c.csPrice=v.price;c.csCost=v.cost;c.valor=v.q*v.price/100;c.gasto=v.q*v.cost/100;save();closeCS();render();}
 function resaleWhats(id){const c=clients.find(x=>String(x.id)===id);if(c?.whats)openWhats(encodeURIComponent(c.whats));}
 function openSale(id,vid=null){const c=clients.find(x=>String(x.id)===id);if(!c||!isReseller(c))return;if(!resaleCycle(c)){alert('Defina o vencimento do ciclo em Editar antes de registrar créditos.');return;}const v=salesOf(c).find(x=>x.id===vid);if(vid&&!v)return;const last=salesOf(c).slice().sort((a,b)=>b.date.localeCompare(a.date))[0],oldQty=legacyCredits(c);saleClientId=id;saleEditId=vid;document.getElementById('saleName').textContent=c.nome;for(const [k,val] of Object.entries({saleDate:v?.date||localDay(),saleQty:v?.qty||'',saleCost:v?v.cost/100:(last?last.cost/100:oldQty?Math.round(Number(c.gasto||0)*100/oldQty)/100:''),salePrice:v?v.price/100:(last?last.price/100:oldQty?Math.round(Number(c.valor||0)*100/oldQty)/100:''),salePaid:v?.paid===false?'no':'yes'}))document.getElementById(k).value=val;document.querySelector('#saleModal details').open=false;salePreview();document.getElementById('saleModal').classList.add('open');}
 function saleInput(){const g=k=>document.getElementById(k).value,qty=Number(g('saleQty')),cost=g('saleCost')===''?-1:Math.round(Number(g('saleCost'))*100),price=g('salePrice')===''?-1:Math.round(Number(g('salePrice'))*100),c=clients.find(x=>String(x.id)===saleClientId),old=c&&salesOf(c).find(x=>x.id===saleEditId);const totalCost=old&&qty===old.qty&&cost===old.cost?saleExpense(old):qty*cost,totalRevenue=old&&qty===old.qty&&price===old.price?saleRevenue(old):qty*price;return {id:saleEditId||'preview',date:g('saleDate'),qty,cost,price,totalCost,totalRevenue,paid:g('salePaid')==='yes'};}
@@ -590,6 +602,7 @@ function importBackup(ev) {
         criadoEm:c.criadoEm??null,
         nome:c.nome||'',
         tipo:isReseller(c)?'revenda':'cliente',
+        resaleMode:c.resaleMode||null,csLogins:c.csLogins??null,csPrice:c.csPrice??null,csCost:c.csCost??null,
         servidor:c.servidor||'',
         valor:Number(c.valor??c.valorCliente??0),
         gasto:Number(c.gasto??c.custo??0),
