@@ -552,10 +552,7 @@ function renewClient(id){
 }
 function chargeWhats(id){
  const c=clients.find(x=>String(x.id)===String(id)); if(!c||!c.whats)return;
- let n=String(c.whats).replace(/\D/g,''); if(n&&!n.startsWith('55')&&n.length<=11)n='55'+n;
- const when=c.venc?` com vencimento em ${esc(fmtDate(c.venc))}`:'';
- const msg=`Olá, ${c.nome||''}! Sua renovação${when} está pendente. O valor é ${money(c.valor)}. Caso queira renovar, me avise. 😊`;
- window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank');
+ openWhats(encodeURIComponent(String(c.whats)));
 }
 function renderBackupNote(){
  const el=document.getElementById('backupNote'); if(!el)return;
